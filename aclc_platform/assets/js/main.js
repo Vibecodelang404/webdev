@@ -110,6 +110,34 @@ function cloneViewerReactionPicker(postId, sourceCard) {
     }
 
     slot.appendChild(clone);
+    bindReactionTrayHover(clone);
+}
+
+function bindReactionTrayHover(picker) {
+    if (!picker || picker.dataset.hoverBound === '1' || !window.bootstrap) return;
+
+    picker.dataset.hoverBound = '1';
+    const toggle = picker.querySelector('.reaction-toggle');
+    if (!toggle || window.matchMedia('(hover: none)').matches) return;
+
+    let hideTimer = null;
+    const dropdown = bootstrap.Dropdown.getOrCreateInstance(toggle);
+    const showTray = () => {
+        clearTimeout(hideTimer);
+        dropdown.show();
+    };
+    const hideTray = () => {
+        hideTimer = setTimeout(() => dropdown.hide(), 220);
+    };
+
+    picker.addEventListener('mouseenter', showTray);
+    picker.addEventListener('mouseleave', hideTray);
+    picker.addEventListener('focusin', showTray);
+    picker.addEventListener('focusout', hideTray);
+}
+
+function bindReactionTrays(root = document) {
+    root.querySelectorAll('.reaction-picker').forEach(bindReactionTrayHover);
 }
 
 function populateImageViewerPanel(postId) {
@@ -157,6 +185,44 @@ function submitViewerComment() {
     submitComment(postViewerPostId, 'viewerCommentInput');
 }
 
+function setImageViewerBackdrop(image) {
+    const viewerBody = document.querySelector('.image-viewer-body');
+    if (!viewerBody || !image?.naturalWidth || !image?.naturalHeight) return;
+
+    try {
+        const canvas = document.createElement('canvas');
+        const size = 48;
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context) return;
+
+        context.drawImage(image, 0, 0, size, size);
+        const pixels = context.getImageData(0, 0, size, size).data;
+        let red = 0;
+        let green = 0;
+        let blue = 0;
+        let total = 0;
+
+        for (let index = 0; index < pixels.length; index += 16) {
+            const alpha = pixels[index + 3];
+            if (alpha < 80) continue;
+
+            red += pixels[index];
+            green += pixels[index + 1];
+            blue += pixels[index + 2];
+            total += 1;
+        }
+
+        if (!total) return;
+
+        const color = `rgb(${Math.round(red / total)}, ${Math.round(green / total)}, ${Math.round(blue / total)})`;
+        viewerBody.style.setProperty('--viewer-image-color', color);
+    } catch (error) {
+        viewerBody.style.setProperty('--viewer-image-color', '#050505');
+    }
+}
+
 function updatePostImageViewer() {
     const viewerImage = document.getElementById('postImageViewerImg');
     const viewerCount = document.getElementById('postImageViewerCount');
@@ -165,7 +231,11 @@ function updatePostImageViewer() {
 
     if (!viewerImage || postViewerImages.length === 0) return;
 
+    viewerImage.onload = () => setImageViewerBackdrop(viewerImage);
     viewerImage.src = postViewerImages[postViewerIndex];
+    if (viewerImage.complete) {
+        setImageViewerBackdrop(viewerImage);
+    }
     viewerCount.textContent = `${postViewerIndex + 1} of ${postViewerImages.length}`;
     viewerCount.classList.toggle('d-none', postViewerImages.length <= 1);
     previousButton?.classList.toggle('d-none', postViewerImages.length <= 1);
@@ -375,7 +445,7 @@ function submitComment(postId, inputId = null) {
                         <p class='small text-muted mb-0'>${safeCommentText}</p>
                     </div>
                     <div class='d-flex gap-3 align-items-center mb-2 mt-1 ps-2'>
-                        <div class='dropdown reaction-picker comment-reaction-picker'>
+                        <div class='dropup reaction-picker comment-reaction-picker'>
                             <button class='btn btn-link p-0 text-muted small text-decoration-none reaction-toggle' data-reaction='like' data-bs-toggle='dropdown' aria-expanded='false' style='font-size: 0.8rem;'><i class='bi bi-hand-thumbs-up'></i> <span class='reaction-label'>React</span> <span id='commentLike_${commentId}'>0</span></button>
                             ${renderReactionMenu(commentId)}
                         </div>
@@ -391,6 +461,7 @@ function submitComment(postId, inputId = null) {
                 `;
 
                 commentList.appendChild(newDiv);
+                bindReactionTrays(newDiv);
                 input.value = "";
 
                 const currentCount = parseInt(document.querySelector(`[data-comment-button-count="${postId}"]`)?.textContent.replace(/[^\d]/g, ''), 10) || 0;
@@ -479,13 +550,14 @@ function submitReply(postId, parentId) {
                         <span class='fw-bold small text-dark'>${data.student_name}</span>
                         <p class='small text-muted mb-0'>${replyText}</p>
                     </div>
-                    <div class='dropdown reaction-picker comment-reaction-picker mt-1 ps-2'>
+                    <div class='dropup reaction-picker comment-reaction-picker mt-1 ps-2'>
                         <button class='btn btn-link p-0 text-muted small text-decoration-none reaction-toggle' data-reaction='like' data-bs-toggle='dropdown' aria-expanded='false' style='font-size: 0.75rem;'><i class='bi bi-hand-thumbs-up'></i> <span class='reaction-label'>React</span> <span id='commentLike_${replyId}'>0</span></button>
                         ${renderReactionMenu(replyId)}
                     </div>
                 `;
 
                 replyList.appendChild(newDiv);
+                bindReactionTrays(newDiv);
                 input.value = ""; // Clear input for the next reply
             } else {
                 alert("An error occurred while posting your reply.");
@@ -660,6 +732,8 @@ document.addEventListener('DOMContentLoaded', function () {
             showNextPostImage();
         }
     });
+
+    bindReactionTrays();
 
     const editPostType = document.getElementById('editPostType');
     if (editPostType) {

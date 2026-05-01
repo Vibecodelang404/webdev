@@ -357,7 +357,7 @@ $userLikedComments = array_keys($userCommentReactions);
                                     $postReactionData = $reactionOptions[$postReaction];
                                     $btnClass = $isPostLiked ? 'btn-primary text-white bg-primary' : 'btn-elegant';
                                     ?>
-                                    <div class="dropdown reaction-picker flex-grow-1">
+                                    <div class="dropup reaction-picker flex-grow-1">
                                         <button class="btn <?= $btnClass ?> w-100 reaction-toggle <?= $isPostLiked ? 'is-reacted' : '' ?>" data-reaction="<?= htmlspecialchars($postReaction) ?>" data-bs-toggle="dropdown" aria-expanded="false">
                                             <i class="bi <?= $isPostLiked ? $postReactionData['icon'] : 'bi-heart' ?> me-2"></i>
                                             <span class="reaction-label"><?= $isPostLiked ? htmlspecialchars($postReactionData['label']) : 'React' ?></span>
@@ -423,7 +423,7 @@ $userLikedComments = array_keys($userCommentReactions);
 
                                                 if ($isLoggedIn) {
                                                     echo "  <div class='d-flex gap-3 align-items-center mb-2 mt-1 ps-2'>";
-                                                    echo "      <div class='dropdown reaction-picker comment-reaction-picker'>";
+                                                    echo "      <div class='dropup reaction-picker comment-reaction-picker'>";
                                                     echo "          <button class='btn btn-link p-0 {$cTextClass} small text-decoration-none reaction-toggle " . ($isCommentLiked ? "is-reacted" : "") . "' data-reaction='{$commentReaction}' data-bs-toggle='dropdown' aria-expanded='false' style='font-size: 0.8rem;'><i class='bi {$cIconClass}'></i> <span class='reaction-label'>" . ($isCommentLiked ? htmlspecialchars($commentReactionData['label']) : "React") . "</span> <span id='commentLike_{$comment['id']}'>{$likes}</span></button>";
                                                     echo "          <div class='dropdown-menu reaction-menu shadow-sm'>";
                                                     foreach ($reactionOptions as $reactionKey => $reaction) {
@@ -461,7 +461,7 @@ $userLikedComments = array_keys($userCommentReactions);
                                                         echo "      <p class='small text-muted mb-0'>" . htmlspecialchars($reply['comment_text']) . "</p>";
                                                         echo "  </div>";
                                                         if ($isLoggedIn) {
-                                                            echo "  <div class='dropdown reaction-picker comment-reaction-picker'>";
+                                                            echo "  <div class='dropup reaction-picker comment-reaction-picker'>";
                                                             echo "      <button class='btn btn-link p-0 {$rTextClass} small text-decoration-none reaction-toggle " . ($isReplyLiked ? "is-reacted" : "") . "' data-reaction='{$replyReaction}' data-bs-toggle='dropdown' aria-expanded='false' style='font-size: 0.75rem;'><i class='bi {$rIconClass}'></i> <span class='reaction-label'>" . ($isReplyLiked ? htmlspecialchars($replyReactionData['label']) : "React") . "</span> <span id='commentLike_{$reply['id']}'>{$replyLikes}</span></button>";
                                                             echo "      <div class='dropdown-menu reaction-menu shadow-sm'>";
                                                             foreach ($reactionOptions as $reactionKey => $reaction) {
@@ -553,8 +553,9 @@ $userLikedComments = array_keys($userCommentReactions);
     <script src="assets/js/main.js"></script>
 
     <div class="modal fade post-image-viewer" id="postImageViewerModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-fullscreen">
+        <div class="modal-dialog modal-dialog-centered post-image-viewer-dialog">
             <div class="modal-content bg-dark border-0">
+                <button type="button" class="image-viewer-back" data-bs-dismiss="modal" aria-label="Back to feed"><i class="bi bi-arrow-left"></i><span>Back</span></button>
                 <button type="button" class="btn-close btn-close-white image-viewer-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 <button type="button" class="image-viewer-nav image-viewer-prev d-none" onclick="showPreviousPostImage()" aria-label="Previous image"><i class="bi bi-chevron-left"></i></button>
                 <div class="modal-body image-viewer-body">

@@ -483,31 +483,49 @@ img {
     filter: brightness(0.94);
 }
 
+.post-image-viewer {
+    --bs-modal-bg: rgba(15, 23, 42, 0.72);
+}
+
+.post-image-viewer-dialog {
+    width: min(1180px, calc(100vw - 2rem));
+    max-width: none;
+}
+
 .post-image-viewer .modal-content {
-    border-radius: 0 !important;
+    overflow: hidden;
+    border-radius: 12px !important;
+    box-shadow: 0 26px 80px rgba(0, 0, 0, 0.42);
 }
 
 .image-viewer-body {
-    min-height: 100vh;
+    --viewer-image-color: #050505;
+    height: min(760px, calc(100vh - 4rem));
+    min-height: 520px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 390px);
     padding: 0;
-    background: #050505;
+    background: var(--viewer-image-color);
 }
 
 .image-viewer-stage {
     position: relative;
     min-width: 0;
-    min-height: 100vh;
+    min-height: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 4.5rem 5rem;
+    padding: 3.5rem 4.25rem;
+    background:
+        radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--viewer-image-color) 74%, #ffffff) 0%, transparent 58%),
+        linear-gradient(135deg, color-mix(in srgb, var(--viewer-image-color) 82%, #000000), #050505);
 }
 
 .image-viewer-body img {
+    width: 100%;
+    height: auto;
     max-width: 100%;
-    max-height: calc(100vh - 9rem);
+    max-height: calc(min(760px, 100vh - 4rem) - 7rem);
     object-fit: contain;
     border-radius: 10px;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
@@ -515,7 +533,7 @@ img {
 
 .image-viewer-panel {
     min-width: 0;
-    height: 100vh;
+    height: 100%;
     display: flex;
     flex-direction: column;
     color: var(--text-main);
@@ -576,10 +594,36 @@ img {
     background: #f8fafc !important;
 }
 
+.image-viewer-back {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    z-index: 1060;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 0.9rem;
+    color: #ffffff;
+    background: rgba(15, 23, 42, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 800;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
+    transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.image-viewer-back:hover {
+    background: rgba(15, 23, 42, 0.88);
+    transform: translateY(-1px);
+}
+
 .image-viewer-close {
-    position: fixed;
-    top: 1.25rem;
-    right: 1.25rem;
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
     z-index: 1060;
     width: 42px;
     height: 42px;
@@ -589,7 +633,7 @@ img {
 }
 
 .image-viewer-nav {
-    position: fixed;
+    position: absolute;
     top: 50%;
     z-index: 1060;
     width: 48px;
@@ -615,11 +659,11 @@ img {
 }
 
 .image-viewer-prev {
-    left: 1.5rem;
+    left: 1rem;
 }
 
 .image-viewer-next {
-    right: 440px;
+    right: calc(390px + 1rem);
 }
 
 .image-viewer-count {
@@ -787,6 +831,8 @@ img {
     justify-content: center;
     gap: 0.35rem;
     min-height: 44px;
+    position: relative;
+    overflow: visible;
 }
 
 .reaction-picker .reaction-label {
@@ -794,32 +840,82 @@ img {
 }
 
 .reaction-menu {
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-md);
-    padding: 0.35rem;
-    min-width: 190px;
+    --reaction-tray-bg: #ffffff;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 999px;
+    padding: 0.45rem 0.55rem;
+    min-width: auto;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    background: var(--reaction-tray-bg);
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18);
+}
+
+.reaction-menu.show {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    animation: reactionTrayIn 0.16s ease-out;
 }
 
 .reaction-option {
-    display: flex;
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
     align-items: center;
-    gap: 0.65rem;
-    border-radius: 9px;
+    justify-content: center;
+    gap: 0.2rem;
+    width: 56px;
+    min-height: 58px;
+    border-radius: 16px;
     color: var(--text-muted);
-    font-weight: 700;
-    padding: 0.55rem 0.75rem;
+    font-weight: 800;
+    padding: 0.35rem 0.2rem;
+    font-size: 0.66rem;
+    line-height: 1;
+    text-align: center;
+    transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease;
 }
 
 .reaction-option i {
-    color: var(--aclc-cyan);
-    font-size: 1rem;
+    color: var(--reaction-color, var(--aclc-cyan));
+    font-size: 1.65rem;
+    line-height: 1;
+    filter: drop-shadow(0 5px 8px rgba(15, 23, 42, 0.12));
+    transition: transform 0.16s ease;
+}
+
+.reaction-option:nth-child(1) {
+    --reaction-color: #dc3545;
+}
+
+.reaction-option:nth-child(2) {
+    --reaction-color: #0d6efd;
+}
+
+.reaction-option:nth-child(3) {
+    --reaction-color: #64748b;
+}
+
+.reaction-option:nth-child(4) {
+    --reaction-color: #f59e0b;
+}
+
+.reaction-option:nth-child(5) {
+    --reaction-color: #14b8a6;
 }
 
 .reaction-option.active,
 .reaction-option:active,
 .reaction-option:hover {
-    background: #eff6ff;
+    background: color-mix(in srgb, var(--reaction-color) 11%, #ffffff);
     color: var(--aclc-navy);
+    transform: translateY(-8px) scale(1.08);
+}
+
+.reaction-option.active i,
+.reaction-option:hover i {
+    transform: scale(1.12);
 }
 
 .comment-reaction-picker .reaction-toggle {
@@ -829,7 +925,29 @@ img {
 }
 
 .comment-reaction-picker .reaction-menu {
-    min-width: 170px;
+    padding: 0.35rem 0.45rem;
+}
+
+.comment-reaction-picker .reaction-option {
+    width: 48px;
+    min-height: 50px;
+    font-size: 0.6rem;
+}
+
+.comment-reaction-picker .reaction-option i {
+    font-size: 1.35rem;
+}
+
+@keyframes reactionTrayIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 
 /* =========================================
@@ -1292,10 +1410,19 @@ div.dataTables_wrapper div.dataTables_filter input:focus {
 ========================================= */
 
 .admin-page {
-    background-image:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.76), rgba(238, 243, 248, 0.96)),
-        radial-gradient(circle at 8% 0%, rgba(37, 99, 235, 0.13), transparent 28rem),
-        radial-gradient(circle at 100% 8%, rgba(14, 165, 233, 0.1), transparent 26rem);
+    background:
+        linear-gradient(180deg, rgba(248, 250, 252, 0.96), rgba(238, 243, 248, 0.98)),
+        repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.09) 0, rgba(148, 163, 184, 0.09) 1px, transparent 1px, transparent 86px);
+    min-height: 100vh;
+}
+
+.admin-page .navbar-elegant {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+}
+
+.admin-shell {
+    scroll-behavior: smooth;
 }
 
 .admin-brand-icon {
@@ -1312,11 +1439,52 @@ div.dataTables_wrapper div.dataTables_filter input:focus {
 }
 
 .admin-hero {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(239, 246, 255, 0.92));
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(241, 245, 249, 0.96));
     border: 1px solid rgba(148, 163, 184, 0.22);
-    border-radius: 24px;
+    border-radius: 18px;
     padding: 1.6rem;
-    box-shadow: var(--shadow-soft);
+    box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+}
+
+.admin-title {
+    font-size: clamp(1.55rem, 2.4vw, 2.25rem);
+    font-weight: 850;
+    letter-spacing: 0;
+}
+
+.admin-hero-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.admin-quick-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    min-height: 38px;
+    padding: 0.45rem 0.78rem;
+    color: #334155;
+    background: #ffffff;
+    border: 1px solid rgba(148, 163, 184, 0.34);
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    text-decoration: none;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.05);
+    transition: border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.admin-quick-link:hover {
+    color: var(--aclc-navy);
+    border-color: rgba(37, 99, 235, 0.32);
+    transform: translateY(-1px);
+}
+
+.admin-primary-action {
+    min-height: 40px;
 }
 
 .admin-eyebrow {
@@ -1338,12 +1506,16 @@ div.dataTables_wrapper div.dataTables_filter input:focus {
 }
 
 .admin-kpi {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 16px;
+    box-shadow: 0 12px 26px rgba(15, 23, 42, 0.06);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .admin-kpi:hover {
     transform: translateY(-3px);
-    box-shadow: var(--shadow-hover) !important;
+    border-color: rgba(37, 99, 235, 0.18);
+    box-shadow: 0 18px 38px rgba(15, 23, 42, 0.1) !important;
 }
 
 .kpi-card::after {
@@ -1379,11 +1551,16 @@ div.dataTables_wrapper div.dataTables_filter input:focus {
 .bulletin-card,
 .admin-chart-card {
     overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 16px;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+    scroll-margin-top: 92px;
 }
 
 .admin-table-card .card-header,
 .admin-chart-card .card-header {
     background: linear-gradient(180deg, #ffffff, #f8fafc);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 .reaction-total-pill {
@@ -1467,6 +1644,52 @@ div.dataTables_wrapper div.dataTables_filter input:focus {
 .admin-table-card .table-responsive,
 .bulletin-card .table-responsive {
     border-radius: var(--radius-md);
+}
+
+.admin-table-card table thead th,
+.bulletin-card table thead th {
+    color: #64748b;
+    background: #f8fafc;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    font-size: 0.72rem;
+    font-weight: 850;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.admin-table-card table tbody td,
+.bulletin-card table tbody td {
+    border-color: rgba(226, 232, 240, 0.9);
+}
+
+.admin-table-card table tbody tr,
+.bulletin-card table tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+.admin-table-card table tbody tr:hover,
+.bulletin-card table tbody tr:hover {
+    background-color: #f8fbff;
+}
+
+.admin-icon-btn {
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: #ffffff;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 50%;
+    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.06);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.admin-icon-btn:hover {
+    transform: translateY(-1px);
+    border-color: rgba(37, 99, 235, 0.26);
+    box-shadow: 0 12px 22px rgba(15, 23, 42, 0.1);
 }
 
 .bulletin-card > .card-header {
@@ -1575,6 +1798,10 @@ div.dataTables_wrapper div.dataTables_filter input:focus {
         padding: 1.25rem;
     }
 
+    .admin-hero-actions {
+        justify-content: flex-start;
+    }
+
 }
 
 @media (max-width: 767.98px) {
@@ -1630,13 +1857,20 @@ div.dataTables_wrapper div.dataTables_filter input:focus {
 
     .image-viewer-body {
         grid-template-columns: 1fr;
-        min-height: 100vh;
+        height: min(86vh, 760px);
+        min-height: 0;
         overflow-y: auto;
     }
 
     .image-viewer-stage {
-        min-height: 62vh;
+        min-height: 48vh;
         padding: 4rem 1rem 3rem;
+    }
+
+    .image-viewer-body img {
+        width: 100%;
+        height: auto;
+        max-height: 42vh;
     }
 
     .image-viewer-panel {
@@ -1661,6 +1895,16 @@ div.dataTables_wrapper div.dataTables_filter input:focus {
 
     .image-viewer-count {
         bottom: 0.85rem;
+    }
+
+    .image-viewer-back {
+        top: 0.75rem;
+        left: 0.75rem;
+    }
+
+    .image-viewer-close {
+        top: 0.75rem;
+        right: 0.75rem;
     }
 
     .ticker-container {
@@ -1694,5 +1938,22 @@ div.dataTables_wrapper div.dataTables_filter input:focus {
     .admin-hero .btn,
     .admin-hero .d-flex.gap-2 {
         width: 100%;
+    }
+
+    .admin-hero-actions,
+    .admin-primary-action {
+        width: 100%;
+    }
+
+    .admin-quick-link {
+        flex: 1 1 calc(50% - 0.4rem);
+        justify-content: center;
+    }
+
+    .admin-table-card .card-header,
+    .admin-chart-card .card-header {
+        align-items: flex-start !important;
+        flex-direction: column;
+        gap: 0.75rem;
     }
 }

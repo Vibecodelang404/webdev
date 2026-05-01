@@ -59,8 +59,18 @@ $totalPosts = $pdo->query("SELECT COUNT(*) FROM posts")->fetchColumn();
 $totalInteractions = $pdo->query("SELECT (SELECT COALESCE(SUM(likes),0) FROM posts) + (SELECT COUNT(*) FROM comments)")->fetchColumn();
 $newsCount = $pdo->query("SELECT COUNT(*) FROM posts WHERE type='news'")->fetchColumn();
 $eventCount = $pdo->query("SELECT COUNT(*) FROM posts WHERE type='event'")->fetchColumn();
+$publicPosts = $pdo->query("SELECT COUNT(*) FROM posts WHERE visibility='public'")->fetchColumn();
+$privatePosts = $pdo->query("SELECT COUNT(*) FROM posts WHERE visibility='private'")->fetchColumn();
 $newsLikes = $pdo->query("SELECT COALESCE(SUM(likes), 0) FROM posts WHERE type='news'")->fetchColumn();
 $eventLikes = $pdo->query("SELECT COALESCE(SUM(likes), 0) FROM posts WHERE type='event'")->fetchColumn();
+$postLikeSources = $pdo->query("
+    SELECT
+        COALESCE(SUM(CASE WHEN user_id < 0 THEN 1 ELSE 0 END), 0) AS guest_likes,
+        COALESCE(SUM(CASE WHEN user_id > 0 THEN 1 ELSE 0 END), 0) AS student_likes
+    FROM post_likes
+")->fetch(PDO::FETCH_ASSOC);
+$guestPostLikes = (int)($postLikeSources['guest_likes'] ?? 0);
+$studentPostLikes = (int)($postLikeSources['student_likes'] ?? 0);
 $reactionCounts = array_fill_keys(array_keys($reactionOptions), 0);
 $reactionRows = $pdo->query("
     SELECT reaction, COUNT(*) AS total
@@ -78,12 +88,27 @@ foreach ($reactionRows as $row) {
 }
 $totalReactions = array_sum($reactionCounts);
 
-$allPosts = $pdo->query("SELECT * FROM posts ORDER BY created_at DESC")->fetchAll(PDO::FETCH_ASSOC);
+$allPosts = $pdo->query("
+    SELECT
+        p.*,
+        COALESCE(SUM(CASE WHEN pl.user_id < 0 THEN 1 ELSE 0 END), 0) AS guest_likes,
+        COALESCE(SUM(CASE WHEN pl.user_id > 0 THEN 1 ELSE 0 END), 0) AS student_likes
+    FROM posts p
+    LEFT JOIN post_likes pl ON pl.post_id = p.id
+    GROUP BY p.id
+    ORDER BY p.created_at DESC
+")->fetchAll(PDO::FETCH_ASSOC);
 $allComments = $pdo->query("SELECT c.*, p.title as post_title FROM comments c LEFT JOIN posts p ON c.post_id = p.id ORDER BY c.created_at DESC")->fetchAll(PDO::FETCH_ASSOC);
 $allStudents = $pdo->query("SELECT * FROM users WHERE role='student' ORDER BY created_at DESC")->fetchAll(PDO::FETCH_ASSOC);
 $pendingStudents = array_filter($allStudents, function ($student) {
     return isset($student['status']) && $student['status'] === 'pending';
 });
+$approvedStudents = count($allStudents) - count($pendingStudents);
+$bulletinCount = 0;
+if (file_exists('data/announcements.xml')) {
+    $bulletinXml = simplexml_load_file('data/announcements.xml');
+    $bulletinCount = $bulletinXml ? count($bulletinXml->announcement) : 0;
+}
 $badWords = ['stupid', 'idiot', 'hate', 'dumb','tangina', 'gago', 'tanga', 'bobo', 'hayop', 'bwiset'];
 $flaggedCommentsCount = 0;
 foreach ($allComments as $comment) {
@@ -129,15 +154,18 @@ foreach ($allComments as $comment) {
         </div>
     </nav>
 
-    <div class="container-fluid px-4 py-5 max-w-7xl">
+    <div class="container-fluid px-4 py-5 max-w-7xl admin-shell">
         <div class="admin-hero d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-4 mb-4">
             <div>
                 <div class="admin-eyebrow mb-2">Admin Dashboard</div>
-                <h3 class="fw-bold mb-2 text-dark">Dashboard Overview</h3>
+                <h1 class="admin-title mb-2 text-dark">Dashboard Overview</h1>
                 <p class="text-muted mb-0">Manage publications, urgent bulletins, students, and moderation in one workspace.</p>
             </div>
-            <div class="d-flex gap-2 flex-wrap">
-                <button class="btn btn-primary rounded-pill px-4 fw-bold" data-bs-toggle="modal" data-bs-target="#newPostModal"><i class="bi bi-plus-lg me-1"></i>New Post</button>
+            <div class="admin-hero-actions">
+                <a href="#studentsSection" class="admin-quick-link"><i class="bi bi-person-check"></i><span>Students</span></a>
+                <a href="#publicationsSection" class="admin-quick-link"><i class="bi bi-card-list"></i><span>Posts</span></a>
+                <a href="#commentsSection" class="admin-quick-link"><i class="bi bi-shield-check"></i><span>Moderation</span></a>
+                <button class="btn btn-primary rounded-pill px-4 fw-bold admin-primary-action" data-bs-toggle="modal" data-bs-target="#newPostModal"><i class="bi bi-plus-lg me-1"></i>New Post</button>
             </div>
         </div>
 
@@ -148,7 +176,7 @@ foreach ($allComments as $comment) {
                         <div class="kpi-icon bg-primary bg-opacity-10 text-primary me-3"><i class="bi bi-journal-text"></i></div>
                         <div>
                             <h3 class="fw-bold mb-0 text-dark"><?= $totalPosts ?></h3><span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.5px;">Total Posts</span>
-                            <div class="kpi-subtext"><?= $newsCount ?> news / <?= $eventCount ?> events</div>
+                            <div class="kpi-subtext"><?= $publicPosts ?> public / <?= $privatePosts ?> private</div>
                         </div>
                     </div>
                 </div>
@@ -170,7 +198,7 @@ foreach ($allComments as $comment) {
                         <div class="kpi-icon bg-info bg-opacity-10 text-info me-3"><i class="bi bi-person-badge-fill"></i></div>
                         <div>
                             <h3 class="fw-bold mb-0 text-dark"><?= count($allStudents) ?></h3><span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.5px;">Students</span>
-                            <div class="kpi-subtext"><?= count($pendingStudents) ?> pending approval</div>
+                            <div class="kpi-subtext"><?= $approvedStudents ?> approved / <?= count($pendingStudents) ?> pending</div>
                         </div>
                     </div>
                 </div>
@@ -181,7 +209,7 @@ foreach ($allComments as $comment) {
                         <div class="kpi-icon bg-warning bg-opacity-10 text-warning me-3"><i class="bi bi-shield-check"></i></div>
                         <div>
                             <h3 class="fw-bold mb-0 text-dark"><?= $flaggedCommentsCount ?></h3><span class="text-muted small text-uppercase fw-bold" style="letter-spacing: 0.5px;">Flagged Comments</span>
-                            <div class="kpi-subtext">Needs review</div>
+                            <div class="kpi-subtext"><?= $bulletinCount ?> active bulletins</div>
                         </div>
                     </div>
                 </div>
@@ -192,7 +220,7 @@ foreach ($allComments as $comment) {
             <div class="col-lg-4">
                 <div class="card admin-chart-card mb-4">
                     <div class="card-header pt-4 pb-3">
-                        <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Engagement Split</h6>
+                        <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Post Likes Source</h6>
                     </div>
                     <div class="card-body d-flex justify-content-center p-4">
                         <div style="width: 100%; max-width: 250px;"><canvas id="analyticsChart"></canvas></div>
@@ -229,9 +257,12 @@ foreach ($allComments as $comment) {
             </div>
 
             <div class="col-lg-8">
-                <div class="card mb-4 border-info border-opacity-25 admin-table-card">
+                <div class="card mb-4 border-info border-opacity-25 admin-table-card" id="studentsSection">
                     <div class="card-header pt-4 pb-3 d-flex justify-content-between align-items-center">
-                        <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-people-fill text-info me-2"></i>Manage Student Accounts</h6>
+                        <div>
+                            <h6 class="fw-bold mb-1 text-dark"><i class="bi bi-people-fill text-info me-2"></i>Student Accounts</h6>
+                            <div class="small text-muted fw-semibold"><?= count($pendingStudents) ?> waiting for approval</div>
+                        </div>
                         <button class="btn btn-sm btn-info text-white rounded-pill px-3 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#addStudentModal"><i class="bi bi-plus-lg me-1"></i>Add Student</button>
                     </div>
                     <div class="card-body p-4">
@@ -261,9 +292,9 @@ foreach ($allComments as $comment) {
                                             <td class="text-muted small fw-medium"><?= date('M d, Y', strtotime($s['created_at'])) ?></td>
                                             <td class="pe-4 text-end text-nowrap">
                                                 <?php if (isset($s['status']) && $s['status'] === 'pending'): ?>
-                                                    <button onclick="confirmApprove(<?= $s['id'] ?>, '<?= htmlspecialchars($s['username'], ENT_QUOTES) ?>')" class="btn btn-sm btn-light text-success border rounded-circle shadow-sm me-1" data-bs-toggle="tooltip" title="Approve Student" style="width:34px; height:34px; padding:0;"><i class="bi bi-check-lg"></i></button>
+                                                    <button onclick="confirmApprove(<?= $s['id'] ?>, '<?= htmlspecialchars($s['username'], ENT_QUOTES) ?>')" class="admin-icon-btn text-success me-1" data-bs-toggle="tooltip" title="Approve Student"><i class="bi bi-check-lg"></i></button>
                                                 <?php endif; ?>
-                                                <button type="button" class="btn btn-sm btn-light text-primary border rounded-circle shadow-sm me-1"
+                                                <button type="button" class="admin-icon-btn text-primary me-1"
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#editStudentModal"
                                                     data-id="<?= $s['id'] ?>"
@@ -273,10 +304,10 @@ foreach ($allComments as $comment) {
                                                     data-email="<?= htmlspecialchars($s['email'] ?? '', ENT_QUOTES) ?>"
                                                     data-year="<?= htmlspecialchars($s['year_level'] ?? '', ENT_QUOTES) ?>"
                                                     data-section="<?= htmlspecialchars($s['section'] ?? '', ENT_QUOTES) ?>"
-                                                    title="Edit User" style="width:34px; height:34px; padding:0;">
+                                                    title="Edit User">
                                                     <i class="bi bi-pencil-fill"></i>
                                                 </button>
-                                                <button onclick="confirmDelete('api/students.php?id=<?= $s['id'] ?>', 'Student Account')" class="btn btn-sm btn-light text-danger border rounded-circle shadow-sm" data-bs-toggle="tooltip" title="Delete User" style="width:34px; height:34px; padding:0;"><i class="bi bi-trash3-fill"></i></button>
+                                                <button onclick="confirmDelete('api/students.php?id=<?= $s['id'] ?>', 'Student Account')" class="admin-icon-btn text-danger" data-bs-toggle="tooltip" title="Delete User"><i class="bi bi-trash3-fill"></i></button>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -286,9 +317,9 @@ foreach ($allComments as $comment) {
                     </div>
                 </div>
 
-                <div class="card mb-4 border-danger border-opacity-25 bulletin-card">
+                <div class="card mb-4 border-danger border-opacity-25 bulletin-card" id="bulletinsSection">
                     <div class="card-header bg-danger text-white py-3 border-bottom-0">
-                        <h6 class="fw-bold mb-0"><i class="bi bi-bell-fill me-2"></i>Manage Urgent Bulletins</h6>
+                        <h6 class="fw-bold mb-0"><i class="bi bi-bell-fill me-2"></i>Urgent Bulletins</h6>
                     </div>
                     <div class="card-body bg-danger bg-opacity-10 p-4">
                         <form method="POST" id="bulletinForm" class="row g-3 align-items-end mb-4">
@@ -329,9 +360,13 @@ foreach ($allComments as $comment) {
                     </div>
                 </div>
 
-                <div class="card mb-4 admin-table-card">
+                <div class="card mb-4 admin-table-card" id="publicationsSection">
                     <div class="card-header pt-4 pb-3 d-flex justify-content-between align-items-center">
-                        <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-card-list text-primary me-2"></i>Manage Publications</h6>
+                        <div>
+                            <h6 class="fw-bold mb-1 text-dark"><i class="bi bi-card-list text-primary me-2"></i>Publications</h6>
+                            <div class="small text-muted fw-semibold"><?= $newsCount ?> news / <?= $eventCount ?> events</div>
+                        </div>
+                        <button class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#newPostModal"><i class="bi bi-plus-lg me-1"></i>New Post</button>
                     </div>
                     <div class="card-body p-4">
                         <div class="table-responsive">
@@ -356,11 +391,17 @@ foreach ($allComments as $comment) {
                                             <td><span class="badge <?= ($p['visibility'] ?? 'public') === 'private' ? 'bg-dark text-white' : 'bg-success bg-opacity-10 text-success border border-success border-opacity-25' ?> rounded-pill px-3 py-2 shadow-sm"><i class="bi <?= ($p['visibility'] ?? 'public') === 'private' ? 'bi-lock-fill' : 'bi-globe2' ?> me-1"></i><?= ucfirst($p['visibility'] ?? 'public') ?></span></td>
                                             <td class="text-muted small fw-medium"><?= date('M d, Y g:i A', strtotime($p['created_at'])) ?></td>
                                             <td>
-                                                <div class="d-flex align-items-center text-secondary small fw-bold bg-light rounded-pill px-2 py-1 d-inline-flex border"><i class="bi bi-heart-fill text-danger me-2"></i> <?= $p['likes'] ?></div>
+                                                <div class="d-flex flex-column gap-1 align-items-start">
+                                                    <div class="d-flex align-items-center text-secondary small fw-bold bg-light rounded-pill px-2 py-1 d-inline-flex border"><i class="bi bi-heart-fill text-danger me-2"></i> <?= (int)$p['likes'] ?> total</div>
+                                                    <div class="d-flex flex-wrap gap-1">
+                                                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill"><i class="bi bi-mortarboard-fill me-1"></i><?= (int)$p['student_likes'] ?> student</span>
+                                                        <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill"><i class="bi bi-person me-1"></i><?= (int)$p['guest_likes'] ?> guest</span>
+                                                    </div>
+                                                </div>
                                             </td>
                                             <td class="pe-4 text-end text-nowrap">
-                                                <button type="button" class="btn btn-sm btn-light text-primary border rounded-circle shadow-sm me-1" data-bs-toggle="modal" data-bs-target="#editPostModal" data-id="<?= $p['id'] ?>" data-title="<?= htmlspecialchars($p['title'], ENT_QUOTES) ?>" data-type="<?= $p['type'] ?>" data-visibility="<?= htmlspecialchars($p['visibility'] ?? 'public', ENT_QUOTES) ?>" data-sdg="<?= htmlspecialchars($p['sdg_indicator'] ?? '[4]', ENT_QUOTES) ?>" data-event-date="<?= $p['event_date'] ?? '' ?>" data-content="<?= htmlspecialchars($p['content'], ENT_QUOTES) ?>" title="Edit Post" style="width:34px; height:34px; padding:0;"><i class="bi bi-pencil-fill"></i></button>
-                                                <button onclick="confirmDelete('api/posts.php?id=<?= $p['id'] ?>', 'Campus Post')" class="btn btn-sm btn-light text-danger border rounded-circle shadow-sm" data-bs-toggle="tooltip" title="Delete Post" style="width:34px; height:34px; padding:0;"><i class="bi bi-trash3-fill"></i></button>
+                                                <button type="button" class="admin-icon-btn text-primary me-1" data-bs-toggle="modal" data-bs-target="#editPostModal" data-id="<?= $p['id'] ?>" data-title="<?= htmlspecialchars($p['title'], ENT_QUOTES) ?>" data-type="<?= $p['type'] ?>" data-visibility="<?= htmlspecialchars($p['visibility'] ?? 'public', ENT_QUOTES) ?>" data-sdg="<?= htmlspecialchars($p['sdg_indicator'] ?? '[4]', ENT_QUOTES) ?>" data-event-date="<?= $p['event_date'] ?? '' ?>" data-content="<?= htmlspecialchars($p['content'], ENT_QUOTES) ?>" title="Edit Post"><i class="bi bi-pencil-fill"></i></button>
+                                                <button onclick="confirmDelete('api/posts.php?id=<?= $p['id'] ?>', 'Campus Post')" class="admin-icon-btn text-danger" data-bs-toggle="tooltip" title="Delete Post"><i class="bi bi-trash3-fill"></i></button>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -370,9 +411,12 @@ foreach ($allComments as $comment) {
                     </div>
                 </div>
 
-                <div class="card mb-4 admin-table-card">
+                <div class="card mb-4 admin-table-card" id="commentsSection">
                     <div class="card-header pt-4 pb-3 d-flex justify-content-between align-items-center">
-                        <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-shield-shaded text-success me-2"></i>Moderate Student Comments</h6>
+                        <div>
+                            <h6 class="fw-bold mb-1 text-dark"><i class="bi bi-shield-shaded text-success me-2"></i>Comment Moderation</h6>
+                            <div class="small text-muted fw-semibold"><?= count($allComments) ?> total comments</div>
+                        </div>
                     </div>
                     <div class="card-body p-4">
                         <div class="table-responsive">
@@ -410,7 +454,7 @@ foreach ($allComments as $comment) {
                                             </td>
                                             <td class="text-muted small fst-italic"><span class="text-truncate d-inline-block" style="max-width: 150px; vertical-align: bottom;"><?= htmlspecialchars($c['post_title'] ?? 'Deleted Post') ?></span></td>
                                             <td class="text-muted small text-nowrap"><?= date('M d, Y', strtotime($c['created_at'])) ?></td>
-                                            <td class="pe-4 text-end"><button onclick="confirmDelete('api/comments.php?id=<?= $c['id'] ?>', 'Comment')" class="btn btn-sm btn-light text-danger border rounded-circle shadow-sm" data-bs-toggle="tooltip" title="Delete Comment" style="width:34px; height:34px; padding:0;"><i class="bi bi-trash3-fill"></i></button></td>
+                                            <td class="pe-4 text-end"><button onclick="confirmDelete('api/comments.php?id=<?= $c['id'] ?>', 'Comment')" class="admin-icon-btn text-danger" data-bs-toggle="tooltip" title="Delete Comment"><i class="bi bi-trash3-fill"></i></button></td>
                                         </tr>
                                     <?php endforeach; ?>
                                 </tbody>
@@ -481,10 +525,10 @@ foreach ($allComments as $comment) {
             new Chart(ctxEl.getContext('2d'), {
                 type: 'doughnut',
                 data: {
-                    labels: ['News Likes', 'Event Likes'],
+                    labels: ['Student Likes', 'Guest Likes'],
                     datasets: [{
-                        data: [<?= $newsLikes ?>, <?= $eventLikes ?>],
-                        backgroundColor: ['#0d6efd', '#ffc107'],
+                        data: [<?= $studentPostLikes ?>, <?= $guestPostLikes ?>],
+                        backgroundColor: ['#0d6efd', '#6c757d'],
                         borderWidth: 0,
                         hoverOffset: 4
                     }]
